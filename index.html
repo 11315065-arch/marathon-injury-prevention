@@ -314,7 +314,7 @@
 - 時間：${currentTime}
 請工作人員立即確認安全！`;
          
-          console.log('[FALL DEBUG] fallMsg:', fallMsg);
+console.log('[FALL DEBUG] fallMsg:', fallMsg);
 
 sendLineAlert(
   'FALL_ALERT',
@@ -322,6 +322,14 @@ sendLineAlert(
   document.getElementById('temp').innerText,
   fallMsg
 );
+          isFallNotified = true;
+        }
+      } else {
+        accElem.innerText = '正常';
+        accElem.style.color = '#2b6cb0';
+        isFallNotified = false;
+      }
+    }
 
 
     // 6. 抽筋模擬測試功能
