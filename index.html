@@ -308,7 +308,11 @@
 
         if (!isFallNotified) {
           const currentTime = new Date().toLocaleTimeString();
-          const fallMsg = `🚨【跌倒緊急通報】\n選手發生衝擊跌倒！\n- 體溫：${document.getElementById('temp').innerText}°C\n- 時間：${currentTime}\n請工作人員立即確認安全！`;
+          const fallMsg = `🚨【跌倒緊急通報】
+選手發生衝擊跌倒！
+- 體溫：${document.getElementById('temp').innerText}°C
+- 時間：${currentTime}
+請工作人員立即確認安全！`;
          
           sendLineAlert('FALL_ALERT', document.getElementById('emg').innerText, document.getElementById('temp').innerText, fallMsg);
           isFallNotified = true;
