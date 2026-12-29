@@ -153,7 +153,8 @@
 
 
     let isLineNotified = false;
-    let isFallNotified = false; // 跌倒專用通報鎖
+    let isFallNotified = false; // 跌倒 LINE 通報鎖
+    let fallLatched = false;    // 跌倒畫面鎖定：收到 fall:true 後，需手動校正才解除
     let packetCount = 0;
 
 
@@ -204,7 +205,8 @@
 
       try {
         const data = JSON.parse(message.toString());
-
+        const device = String(data.device || '').toLowerCase();
+        console.log('[MQTT] device =', device, '| fall =', data.fall, '| packet =', packetCount);
 
         // 1. 更新濕度
         const humValue = data.hum !== undefined ? data.hum : (data.humidity !== undefined ? data.humidity : (data.humi !== undefined ? data.humi : null));
@@ -243,8 +245,8 @@
             Number.isFinite(oxygen) && oxygen > 0 && oxygen <= 100 ? oxygen : '--';
         }
 
-        // 5. 判斷姿態/跌倒
-        if (data.fall !== undefined || data.acc !== undefined) {
+        // 5. 判斷姿態/跌倒：只採用腳部裝置的 fall 欄位，避免手腕封包干擾
+        if (device === 'leg' && data.fall !== undefined) {
           checkFallAlert(data);
         }
 
@@ -260,6 +262,8 @@
       document.getElementById('emg').innerText = emgVal;
       const alertBox = document.getElementById('alert-box');
 
+      // 跌倒警告尚未手動解除時，不讓後續 EMG 正常封包覆蓋紅色警告
+      if (fallLatched) return;
 
       if (emgVal > 2000) {
         alertBox.style.backgroundColor = '#fff5f5';
@@ -287,36 +291,43 @@
     }
 
 
-    // 5. 跌倒判斷邏輯（ESP32 傳送 fall: true 時觸發）
+    // 5. 跌倒判斷邏輯：收到腳部 fall:true 後鎖定畫面，直到按下「校正陀螺儀」
     function checkFallAlert(data) {
       const accElem = document.getElementById('acc');
       const alertBox = document.getElementById('alert-box');
-     
-      const isFalling = data.fall === true || data.fall === 1 || (data.acc && data.acc > 2.5);
 
+      const fallValue = data.fall;
+      const isFalling =
+        fallValue === true ||
+        fallValue === 1 ||
+        String(fallValue).toLowerCase() === 'true' ||
+        String(fallValue) === '1';
 
       if (isFalling) {
+        fallLatched = true;
         accElem.innerText = '🚨 跌倒！';
         accElem.style.color = '#e53e3e';
-
 
         alertBox.style.backgroundColor = '#fff5f5';
         alertBox.style.borderColor = '#e53e3e';
         alertBox.style.color = '#9b2c2c';
-        alertBox.innerText = '🚨 警告：偵測到選手衝擊跌倒，請立即確認安全！';
-
+        alertBox.innerText = '🚨 警告：偵測到選手跌倒！請確認安全；確認後按「校正陀螺儀」解除。';
 
         if (!isFallNotified) {
           const currentTime = new Date().toLocaleTimeString();
-          const fallMsg = `🚨【跌倒緊急通報】\n選手發生衝擊跌倒！\n- 體溫：${document.getElementById('temp').innerText}°C\n- 時間：${currentTime}\n請工作人員立即確認安全！`;
-         
-          sendLineAlert('FALL_ALERT', document.getElementById('emg').innerText, document.getElementById('temp').innerText, fallMsg);
+          const fallMsg = `🚨【跌倒緊急通報】\\n選手發生跌倒！\\n- 體溫：${document.getElementById('temp').innerText}°C\\n- 時間：${currentTime}\\n請工作人員立即確認安全！`;
+
+          sendLineAlert(
+            'FALL_ALERT',
+            document.getElementById('emg').innerText,
+            document.getElementById('temp').innerText,
+            fallMsg
+          );
           isFallNotified = true;
         }
-      } else {
+      } else if (!fallLatched) {
         accElem.innerText = '正常';
         accElem.style.color = '#2b6cb0';
-        isFallNotified = false;
       }
     }
 
@@ -361,6 +372,7 @@
 
           // 2. 重置跌倒告警狀態與警示框
           isFallNotified = false;
+          fallLatched = false;
           const alertBox = document.getElementById('alert-box');
           if (alertBox && !isLineNotified) { // 如果當前也沒有抽筋告警，才恢復綠框
             alertBox.style.backgroundColor = '#e6fffa';
